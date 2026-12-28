@@ -141,6 +141,17 @@ if (LEGACY[op]) {
         note: "默认关闭：开启会取消重复调用提醒与工具结果修剪，长会话上下文会变大",
       };
     }
+  } else if (op === "channel") {
+    // DeepSeek 渠道提示词优化开关（锚点 + 逐轮重锚 + 体裁帧 + 专用重试首句）。
+    const sub = (argument || "status").toLowerCase();
+    if (sub === "on" || sub === "off") {
+      const next = writeTuning({ deepseekChannel: sub === "on" }, home);
+      logAudit("tuning_setting", { key: "deepseekChannel", to: next.deepseekChannel !== false }, home);
+      result = { ok: true, deepseekChannel: next.deepseekChannel !== false, restart_required: false, effective: "next-turn" };
+    } else {
+      const t = readTuning(home);
+      result = { ok: true, deepseekChannel: t.deepseekChannel !== false, hint: "purge-community channel on|off（DeepSeek 路由专用提示词层，其他模型不受影响）" };
+    }
   } else if (op === "retry") {
     const sub = (argument || "status").toLowerCase();
     if (sub === "on" || sub === "off") {
@@ -375,7 +386,7 @@ if (LEGACY[op]) {
     });
   } else
     throw Error(
-      "用法：purge-community status | host-status | diagnose | selfcheck [--json] | boost on|off | rewind on|off | patches [list|enable ids|disable ids] | probe [new] | audit [--limit n] | preset [status|install] | backup [prune|usage] | rollback <备份ID> | migrate <tgz> | apply | revert | uninstall | edit",
+      "用法：purge-community status | host-status | diagnose | selfcheck [--json] | boost on|off | channel on|off | rewind on|off | patches [list|enable ids|disable ids] | probe [new] | audit [--limit n] | preset [status|install] | backup [prune|usage] | rollback <备份ID> | migrate <tgz> | apply | revert | uninstall | edit",
     );
   console.log(JSON.stringify(result, null, 2));
 } catch (e) {
