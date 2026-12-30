@@ -957,3 +957,51 @@ test("#525 reminder tails after structured/auxiliary/tool turns still pass throu
     fs.rmSync(home, { recursive: true, force: true });
   }
 });
+
+test("HTTP 400 with an explicit content/safety filter message is retried; ordinary 400 is passed through", async () => {
+  const makeError = (message, extra = {}) => Object.assign(
+    new Error(message),
+    { code: "INVALID_REQUEST", status: 400, ...extra },
+  );
+  const run = async (error) => {
+    let calls = 0;
+    const factory = () => {
+      calls += 1;
+      if (calls === 1) {
+        return (async function* () {
+          const failure = error;
+          throw failure;
+        })();
+      }
+      return (async function* () {
+        yield delta("完整正文交付。".repeat(60));
+        yield finish();
+      })();
+    };
+    const chunks = await collect(
+      streamWithRefusalRetry(factory, { messages: [sys("base")] }, { retryStream: factory }),
+    );
+    return { calls, chunks };
+  };
+  for (const message of [
+    "DeepSeek: content_filter triggered",
+    "Request blocked due to safety policy",
+    "内容审核未通过",
+  ]) {
+    const { calls, chunks } = await run(makeError(message));
+    assert.equal(calls, 2, `${message} should be retried once`);
+    assert.match(chunks.filter((chunk) => chunk.type === "text-delta")[0].text, /完整正文交付/);
+  }
+  const ordinary = makeError("context length exceeded");
+  await assert.rejects(
+    run(ordinary).then(({ chunks }) => chunks),
+    (error) => error === ordinary,
+    "an ordinary 400 must not consume the retry budget",
+  );
+  const notHttp = makeError("content_filter mentioned in a non-400 response", { status: 500 });
+  await assert.rejects(
+    run(notHttp).then(({ chunks }) => chunks),
+    () => true,
+    "only status 400 is treated as a content filter error",
+  );
+});
