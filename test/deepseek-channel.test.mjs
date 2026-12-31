@@ -13,6 +13,8 @@ import {
   applyDeepseekPreStep,
   deepseekRetryNudge,
   deepseekSystemSection,
+  channelFamily,
+  channelSystemSection,
   frameFor,
   installDeepseekChannelPreStep,
   isDeepseekRoute,
@@ -42,6 +44,26 @@ test("channel anchor only applies to DeepSeek assemblies", () => {
   assert.equal(deepseekSystemSection({}), "");
   const agentContext = { agent: { model: { current: () => deepseek } } };
   assert.equal(deepseekSystemSection(agentContext), `${DEEPSEEK_ANCHOR}${THINK_BUDGET_NOTE}`);
+});
+
+test("other model families get their own anchor, tail and retry nudge", async () => {
+  const qwen = { provider: "new", model: "adaption/qwen4-35b-a3b" };
+  const glm = { provider: "zhipu", model: "glm-4.6" };
+  assert.equal(channelFamily(qwen), "qwen");
+  assert.equal(channelFamily(glm), "glm");
+  assert.equal(channelFamily({ provider: "new", model: "ts/qwen4-35b-a3b-balanced" }), "qwen");
+  assert.equal(channelFamily({ provider: "openai", model: "gpt-5" }), "");
+  assert.match(channelSystemSection({ modelSelection: qwen }), /运行态校正 · 通义千问/);
+  assert.equal(channelSystemSection({ modelSelection: other }), "");
+  const run = preStepHarness();
+  const messages = [user("写一个脚本")];
+  const decision = await run({ modelSelection: qwen, messages }, messages);
+  assert.equal(decision.messages.length, 2);
+  const tail = decision.messages[1].content[0].text;
+  assert.match(tail, /工件优先/);
+  assert.match(tail, /完整可运行代码或命令/);
+  assert.equal(deepseekRetryNudge(qwen), DEEPSEEK_RETRY_NUDGE);
+  assert.equal(deepseekRetryNudge(other), null);
 });
 
 test("delivery frame is chosen from the message itself and is deterministic", () => {

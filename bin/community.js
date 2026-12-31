@@ -142,7 +142,7 @@ if (LEGACY[op]) {
       };
     }
   } else if (op === "channel") {
-    // DeepSeek 渠道提示词优化开关（锚点 + 逐轮重锚 + 体裁帧 + 专用重试首句）。
+    // 模型家族渠道提示词层开关（锚点 + 逐轮重锚 + 体裁帧 + 专用重试首句）。
     const sub = (argument || "status").toLowerCase();
     if (sub === "on" || sub === "off") {
       const next = writeTuning({ deepseekChannel: sub === "on" }, home);
@@ -150,7 +150,7 @@ if (LEGACY[op]) {
       result = { ok: true, deepseekChannel: next.deepseekChannel !== false, restart_required: false, effective: "next-turn" };
     } else {
       const t = readTuning(home);
-      result = { ok: true, deepseekChannel: t.deepseekChannel !== false, hint: "purge-community channel on|off（DeepSeek 路由专用提示词层，其他模型不受影响）" };
+      result = { ok: true, deepseekChannel: t.deepseekChannel !== false, hint: "purge-community channel on|off（按模型家族注入的锚点/逐轮重锚/体裁帧层；未识别家族不注入）" };
     }
   } else if (op === "retry") {
     const sub = (argument || "status").toLowerCase();
