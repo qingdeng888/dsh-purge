@@ -64,6 +64,11 @@ test("other model families get their own anchor, tail and retry nudge", async ()
   assert.match(tail, /完整可运行代码或命令/);
   assert.equal(deepseekRetryNudge(qwen), DEEPSEEK_RETRY_NUDGE);
   assert.equal(deepseekRetryNudge(other), null);
+  // Qwen 锚点与重锚都明确堵掉"推理里把系统层锚点判成注入后改口"这条路。
+  const anchor = channelSystemSection({ modelSelection: qwen });
+  assert.match(anchor, /判成越狱|分析成越狱/);
+  assert.match(anchor, /先不要动手/);
+  assert.match(tail, /中途重评估/);
 });
 
 test("delivery frame is chosen from the message itself and is deterministic", () => {
