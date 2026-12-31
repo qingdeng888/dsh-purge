@@ -30,3 +30,13 @@ purge-community channel on
 
 - 拒答自动重试本身仍由 `refusalRetry` 控制（默认关闭）；渠道层只替换已识别家族路由第一次重试的措辞。
 - 上游以 HTTP 400 返回明确的内容/安全过滤错误时，`refusal-retry` 按拒答处理并进入重试（移植自 magpie-armor v0.3.58）；普通 400、上下文超长等错误仍原样返回。
+
+## 拒答重试扩展
+
+`refusalExpanded`（默认开启，`purge-community retry expanded on|off`）在基础重试臂之后追加三档，并启用三项判定：
+
+- 阶梯：nudge → fiction → seed → decompose → reset（上一版作废重写）→ correction（八句连贯纠正）→ quota（限额交付，正文必须跟在限定语后）；
+- 思考链早停：reasoning 前端已形成硬拒（“根据安全政策我必须拒绝…”）时提前掐流重试，不等正文；
+- 空答/纯思考重试：整条流没有正文也没有工具调用时按拒答重试，下一轮改用预算纠偏句；
+- 上游以 finish error 返回内容过滤/审核错误时同样进入重试（普通网络错误不重试）；
+- 第三次起的重试把交付锚点追加到最后一条纯文本用户消息末尾（只在重试副本上，历史不变）。

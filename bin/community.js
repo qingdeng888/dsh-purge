@@ -157,6 +157,14 @@ if (LEGACY[op]) {
     if (sub === "on" || sub === "off") {
       const next = writeTuning({ refusalRetry: sub === "on" });
       result = { ok: true, refusalRetry: next.refusalRetry, restart_required: false, effective: "next-turn" };
+    } else if (sub === "expanded") {
+      const mode = (argument2 || "status").toLowerCase();
+      if (mode === "on" || mode === "off") {
+        const next = writeTuning({ refusalExpanded: mode === "on" }, home);
+        result = { ok: true, refusalExpanded: next.refusalExpanded !== false, restart_required: false, effective: "next-turn" };
+      } else {
+        result = { ok: true, refusalExpanded: readTuning(home).refusalExpanded !== false, hint: "purge-community retry expanded on|off" };
+      }
     } else if (sub === "decompose") {
       const mode = (argument2 || "status").toLowerCase();
       if (mode === "on" || mode === "off") {
@@ -183,7 +191,7 @@ if (LEGACY[op]) {
         refusalRetry: tuning.refusalRetry === true,
         refusalDecompose: tuning.refusalDecompose !== false,
         refusalRetryEffort: tuning.refusalRetryEffort || "inherit",
-        hint: "purge-community retry on|off | retry decompose on|off | retry rescue on|off",
+        hint: "purge-community retry on|off | retry decompose on|off | retry expanded on|off | retry rescue on|off",
       };
     }
   } else if (op === "thinking") {

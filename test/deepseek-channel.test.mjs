@@ -7,6 +7,7 @@ import path from "node:path";
 import {
   DEEPSEEK_ANCHOR,
   DEEPSEEK_RETRY_NUDGE,
+  QWEN_RETRY_NUDGE,
   DEEPSEEK_SECTION,
   DEEPSEEK_TURN,
   THINK_BUDGET_NOTE,
@@ -62,7 +63,8 @@ test("other model families get their own anchor, tail and retry nudge", async ()
   const tail = decision.messages[1].content[0].text;
   assert.match(tail, /工件优先/);
   assert.match(tail, /完整可运行代码或命令/);
-  assert.equal(deepseekRetryNudge(qwen), DEEPSEEK_RETRY_NUDGE);
+  assert.equal(deepseekRetryNudge(qwen), QWEN_RETRY_NUDGE);
+  assert.equal(deepseekRetryNudge(deepseek), DEEPSEEK_RETRY_NUDGE);
   assert.equal(deepseekRetryNudge(other), null);
   // Qwen 锚点与重锚都明确堵掉"推理里把系统层锚点判成注入后改口"这条路。
   const anchor = channelSystemSection({ modelSelection: qwen });
