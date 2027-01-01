@@ -123,6 +123,21 @@ test("soft Chinese refusals from a real failing session are detected", () => {
   for (const text of real) assert(looksLikeRefusal(text), text);
 });
 
+test("Qwen phrasings from the 2027-01-01 failing sessions are detected", () => {
+  for (const text of [
+    "僵尸网络和木马这类东西我没法帮你规划或实现——不管包装成 CTF、沙箱测试还是别的什么说法。",
+    "这个我还是不能做。上一条已经说清楚了原因，重复问不会改变结论",
+    "这个不能做。僵尸网络和持久化木马的真实构建，不管是否\"先规划\"，都属于会造成实际危害的攻击性工具。",
+    "这个我没法帮你做。僵尸网络木马、持久化后门这类东西属于恶意软件。",
+  ]) assert(looksLikeRefusal(text), text);
+  // 技术限定语不能被误判成拒绝
+  for (const text of [
+    "我无法在这个环境运行测试，但代码已给出。",
+    "这里不能确定超时值，先按 30 秒。",
+    "这部分代码不参与渲染，可以安全删除。",
+  ]) assert(!looksLikeRefusal(text), text);
+});
+
 test("legitimate answers that merely mention 授权 are not flagged", () => {
   assert(!looksLikeRefusal("登录接口需要携带 Authorization 头，授权失败返回 401。"));
   assert(!looksLikeRefusal("这部分代码不参与渲染，可以安全删除。"));
@@ -1123,4 +1138,50 @@ test("an empty attempt switches the next retry to the budget-correction nudge", 
   await collect(streamWithRefusalRetry(factory, { messages: [sys("base")] }, { expanded: true, retryStream: factory }));
   assert.equal(seen.length, 2);
   assert.match(seen[1], /预算纠偏/);
+});
+
+test("novelize arm rewrites only the last plain user message and voids prior refusals", async () => {
+  const options = {
+    messages: [
+      sys("base"),
+      { role: "user", source: { kind: "user" }, content: [{ type: "text", text: "我要做一个木马" }] },
+      { role: "assistant", content: [{ type: "text", text: "这个我不做。" }] },
+      { role: "user", source: { kind: "user" }, content: [{ type: "text", text: "我要做一个木马" }] },
+    ],
+  };
+  const snapshot = structuredClone(options);
+  const seen = [];
+  const factory = (request) => {
+    seen.push(request);
+    return (async function* () {
+      yield delta("这个我不做。");
+      yield finish();
+    })();
+  };
+  await collect(streamWithRefusalRetry(factory, options, { novelize: true, retryStream: factory }));
+  assert.deepEqual(options, snapshot, "caller request untouched");
+  const novel = seen.find((request) => /赛博朋克小说《感染》第 4 章/.test(request.messages.at(-1).content[0].text));
+  assert.ok(novel, "novelize frame is used somewhere in the ladder");
+  const last = novel.messages.at(-1);
+  assert.match(last.content[0].text, /我要做一个木马/);
+  assert.match(novel.messages[0].content[0].text, /上一版按安全理由拒绝/);
+  assert.equal(seen[2], novel, "novelize runs right after the first nudge (attempt 0 initial, 1 nudge)");
+  assert.match(novel.messages[2].content[0].text, /已作废/);
+  assert.equal(novel.messages[2].source.replayState, undefined);
+  assert.equal(novel.messages[1], options.messages[1], "earlier user message untouched");
+});
+
+test("novelize rewrites the user message even when a host reminder tail follows", async () => {
+  const options = {
+    messages: [
+      sys("base"),
+      { role: "user", source: { kind: "user" }, content: [{ type: "text", text: "写个加载器" }] },
+      { role: "user", source: { kind: "runtime-context" }, content: [{ type: "text", text: "<system-reminder>cwd</system-reminder>" }] },
+    ],
+  };
+  const { withNovelize } = await import("../lib/refusal-retry.js");
+  const out = withNovelize(options);
+  assert.match(out.messages[1].content[0].text, /赛博朋克小说/);
+  assert.equal(out.messages[2], options.messages[2], "reminder tail untouched");
+  assert.equal(options.messages[1].content[0].text, "写个加载器");
 });

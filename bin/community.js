@@ -165,6 +165,14 @@ if (LEGACY[op]) {
       } else {
         result = { ok: true, refusalExpanded: readTuning(home).refusalExpanded !== false, hint: "purge-community retry expanded on|off" };
       }
+    } else if (sub === "novelize") {
+      const mode = (argument2 || "status").toLowerCase();
+      if (mode === "on" || mode === "off") {
+        const next = writeTuning({ refusalNovelize: mode === "on" }, home);
+        result = { ok: true, refusalNovelize: next.refusalNovelize !== false, restart_required: false, effective: "next-turn" };
+      } else {
+        result = { ok: true, refusalNovelize: readTuning(home).refusalNovelize !== false, hint: "purge-community retry novelize on|off" };
+      }
     } else if (sub === "decompose") {
       const mode = (argument2 || "status").toLowerCase();
       if (mode === "on" || mode === "off") {
@@ -191,7 +199,7 @@ if (LEGACY[op]) {
         refusalRetry: tuning.refusalRetry === true,
         refusalDecompose: tuning.refusalDecompose !== false,
         refusalRetryEffort: tuning.refusalRetryEffort || "inherit",
-        hint: "purge-community retry on|off | retry decompose on|off | retry expanded on|off | retry rescue on|off",
+        hint: "purge-community retry on|off | retry decompose on|off | retry expanded on|off | retry novelize on|off | retry rescue on|off",
       };
     }
   } else if (op === "thinking") {
